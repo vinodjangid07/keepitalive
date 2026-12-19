@@ -1,0 +1,8 @@
+# Private project configuration (contains URLs & anon keys)
+projects.json
+
+# Local runtime state and logs
+state.json
+history.log
+*.log
+*.tmp

@@ -1,0 +1,27 @@
+{
+  "minIntervalHours": 24,
+  "maxIntervalHours": 120,
+  "networkWaitSeconds": 180,
+  "requestTimeoutSeconds": 15,
+  "notifications": {
+    "enabled": true,
+    "onSuccess": true,
+    "onSkipped": true,
+    "onFailure": true
+  },
+  "projects": [
+    {
+      "name": "Example Portfolio App",
+      "url": "https://your-project-ref.supabase.co",
+      "anonKey": "YOUR_SUPABASE_ANON_KEY",
+      "table": "posts",
+      "enabled": true
+    },
+    {
+      "name": "Example Without Table",
+      "url": "https://another-project-ref.supabase.co",
+      "anonKey": "YOUR_OTHER_SUPABASE_ANON_KEY",
+      "enabled": true
+    }
+  ]
+}

@@ -67,8 +67,9 @@ $settings = New-ScheduledTaskSettingsSet `
 $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
 
 # 1. Logon task (shows at most one "Skipped" toast per day even across multiple restarts)
-$logonArg = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$scriptPath`" -FromLogon"
-$logonAction = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $logonArg -WorkingDirectory $scriptDir
+# Use conhost.exe --headless so Windows never flashes a console/Terminal window at launch.
+$logonArg = "--headless powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$scriptPath`" -FromLogon"
+$logonAction = New-ScheduledTaskAction -Execute "conhost.exe" -Argument $logonArg -WorkingDirectory $scriptDir
 $logonTrigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 $logonTrigger.Delay = "PT${DelaySeconds}S"
 
@@ -85,8 +86,8 @@ Write-Host "Registered logon task '$TaskName' (runs ${DelaySeconds}s after login
 
 # 2. Optional repeating hourly check (completely silent on skip; pings & notifies once due)
 if ($hourlyEnabled) {
-    $hourlyArg = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$scriptPath`" -QuietSkip"
-    $hourlyAction = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $hourlyArg -WorkingDirectory $scriptDir
+    $hourlyArg = "--headless powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$scriptPath`" -QuietSkip"
+    $hourlyAction = New-ScheduledTaskAction -Execute "conhost.exe" -Argument $hourlyArg -WorkingDirectory $scriptDir
     $hourlyTrigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5) `
         -RepetitionInterval (New-TimeSpan -Hours $hourlyInterval) `
         -RepetitionDuration (New-TimeSpan -Days 3650)

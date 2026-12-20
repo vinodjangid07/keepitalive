@@ -33,6 +33,10 @@ Open `projects.json` and add your Supabase projects:
     "onSkipped": true,
     "onFailure": true
   },
+  "schedule": {
+    "hourlyCheckEnabled": true,
+    "hourlyIntervalHours": 1
+  },
   "projects": [
     {
       "name": "My Portfolio App",
@@ -58,9 +62,17 @@ Run this once (no admin rights required):
 powershell -ExecutionPolicy Bypass -File .\setup-startup.ps1
 ```
 
-It creates a Task Scheduler task (`KeepItAlive-Supabase`) that runs silently 30 seconds after you log in.
+This creates:
+- `KeepItAlive-Supabase` — runs silently 30 seconds after you log in (`-FromLogon`, sends at most **one** `"Skipped"` notification per day even if you restart multiple times).
+- `KeepItAlive-Supabase-Hourly` *(optional, enabled by default)* — checks every `hourlyIntervalHours` (`1`h) while your PC is on so pings fire automatically once the 24h cooldown expires without restarting. It passes `-QuietSkip`, so it stays completely silent while projects are still inside cooldown.
 
-To turn it off later:
+To disable the hourly check (logon-only mode), either set `"hourlyCheckEnabled": false` in `projects.json` and re-run `setup-startup.ps1`, or run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\setup-startup.ps1 -DisableHourly
+```
+
+To turn everything off later:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\remove-startup.ps1

@@ -9,6 +9,10 @@
     "onSkipped": true,
     "onFailure": true
   },
+  "schedule": {
+    "hourlyCheckEnabled": true,
+    "hourlyIntervalHours": 1
+  },
   "projects": [
     {
       "name": "Example Portfolio App",

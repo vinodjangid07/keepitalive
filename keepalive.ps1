@@ -15,7 +15,9 @@ param(
     [switch]$Force,
     [switch]$DryRun,
     [switch]$Status,
-    [switch]$NoToast
+    [switch]$NoToast,
+    [switch]$FromLogon,
+    [switch]$QuietSkip
 )
 
 Set-StrictMode -Version Latest
@@ -91,6 +93,12 @@ function Get-StateMap {
     if ($null -eq $obj) { return $map }
     foreach ($prop in $obj.PSObject.Properties) {
         $entry = $prop.Value
+        if ($prop.Name -eq "_meta") {
+            $map["_meta"] = @{
+                lastSkippedToastDate = [string](Get-PropValue $entry "lastSkippedToastDate" "")
+            }
+            continue
+        }
         $map[$prop.Name] = @{
             name        = [string](Get-PropValue $entry "name" "")
             lastSuccess = Convert-ToIsoUtcString (Get-PropValue $entry "lastSuccess" "")
@@ -119,6 +127,9 @@ function Show-FailureToast {
         [string]$Title,
         [string]$Message
     )
+    # Windows 11 silently drops toasts with an unregistered AppUserModelID.
+    # Using the built-in Windows PowerShell AUMID ensures reliable delivery in Notification Center.
+    $appId = "{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe"
     try {
         if ($PSVersionTable.PSVersion.Major -ge 6) {
             # WinRT toast APIs are easiest via built-in Windows PowerShell 5.1
@@ -130,7 +141,7 @@ function Show-FailureToast {
 `$xml = New-Object Windows.Data.Xml.Dom.XmlDocument
 `$xml.LoadXml('<toast><visual><binding template="ToastGeneric"><text>$escapedTitle</text><text>$escapedMsg</text></binding></visual></toast>')
 `$toast = New-Object Windows.UI.Notifications.ToastNotification `$xml
-[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('KeepItAlive').Show(`$toast)
+[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('$appId').Show(`$toast)
 "@
             $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($ps5Cmd))
             Start-Process -FilePath "powershell.exe" -ArgumentList "-NoProfile -WindowStyle Hidden -EncodedCommand $encoded" -WindowStyle Hidden | Out-Null
@@ -142,7 +153,7 @@ function Show-FailureToast {
             $xml = New-Object Windows.Data.Xml.Dom.XmlDocument
             $xml.LoadXml("<toast><visual><binding template=`"ToastGeneric`"><text>$escapedTitle</text><text>$escapedMsg</text></binding></visual></toast>")
             $toast = New-Object Windows.UI.Notifications.ToastNotification $xml
-            [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier("KeepItAlive").Show($toast)
+            [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($appId).Show($toast)
         }
     } catch {
         Write-Warning "Could not display toast notification: $($_.Exception.Message)"
@@ -375,8 +386,28 @@ foreach ($proj in $projects) {
 if ($dueProjects.Count -eq 0) {
     $msg = "All $($projects.Count) project(s) were already pinged within the last $minIntervalHours hour(s). Nothing to do."
     Write-Host $msg
-    $skipSummary = $skippedList -join ", "
-    Send-ConfiguredToast -Kind "skipped" -Title "KeepItAlive: Skipped ($($skippedList.Count)/$($projects.Count))" -Message $skipSummary
+
+    $shouldNotifySkip = $true
+    if ($QuietSkip) {
+        $shouldNotifySkip = $false
+    } elseif ($FromLogon) {
+        $todayStr = (Get-Date).ToString("yyyy-MM-dd")
+        $lastSkipDate = ""
+        if ($stateMap.ContainsKey("_meta") -and $stateMap["_meta"].ContainsKey("lastSkippedToastDate")) {
+            $lastSkipDate = [string]$stateMap["_meta"]["lastSkippedToastDate"]
+        }
+        if ($lastSkipDate -eq $todayStr) {
+            $shouldNotifySkip = $false
+        } elseif ($notifyEnabled -and $notifySkipped -and -not $NoToast -and -not $DryRun) {
+            $stateMap["_meta"] = @{ lastSkippedToastDate = $todayStr }
+            Save-State -StateMap $stateMap -Path $StatePath
+        }
+    }
+
+    if ($shouldNotifySkip) {
+        $skipSummary = $skippedList -join ", "
+        Send-ConfiguredToast -Kind "skipped" -Title "KeepItAlive: Skipped ($($skippedList.Count)/$($projects.Count))" -Message $skipSummary
+    }
     exit 0
 }
 
